@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Exam Hall Allocation</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<style>
+body{background:#f7f7f7}
+.card{margin-bottom:20px}
+</style>
+
+</head>
+<body>
+
+<div class="container mt-4">
+
+<h2 class="mb-3">Exam Hall Seat Allocation (Max 3 students per row)</h2>
+
+<div class="row">
+
+<div class="col-md-4">
+
+<div class="card">
+<div class="card-header">Halls</div>
+<div class="card-body">
+
+<table class="table table-bordered table-sm" id="hallTable">
+<tr class="table-light">
+<th>Hall No</th>
+<th>Rows</th>
+<th></th>
+</tr>
+</table>
+
+<button class="btn btn-primary btn-sm" onclick="addHall()">Add Hall</button>
+
+</div>
+</div>
+
+</div>
+
+
+
+<div class="col-md-8">
+
+<div class="card">
+<div class="card-header">Exams</div>
+<div class="card-body">
+
+<table class="table table-bordered table-sm" id="examTable">
+<tr class="table-light">
+<th>Exam Name</th>
+<th style="width:120px">First Roll No</th>
+<th style="width:120px">Last Roll No</th>
+<th style="width:40px"></th>
+</tr>
+</table>
+
+<button class="btn btn-primary btn-sm" onclick="addExam()">Add Exam</button>
+
+</div>
+</div>
+
+</div>
+
+</div>
+
+
+<div class="mb-3">
+
+<button class="btn btn-success" onclick="process()">Process</button>
+
+<button class="btn btn-secondary" onclick="clearData()">Clear Saved Data</button>
+
+</div>
+
+
+<div id="result"></div>
+
+</div>
+
+
+
+<script>
+
+
+function addHall(name="",rows=""){
+
+let row=document.getElementById("hallTable").insertRow();
+
+row.innerHTML=
+`<td><input class="form-control" value="${name}" onchange="saveData()"></td>
+<td><input type="number" class="form-control form-control-sm" value="${rows}" onchange="saveData()"></td>
+<td class="text-center">
+<i class="bi bi-trash text-danger" style="cursor:pointer"
+onclick="this.closest('tr').remove();saveData()"></i>
+</td>`;
+
+}
+
+
+
+function addExam(name="",start="",end=""){
+
+let row=document.getElementById("examTable").insertRow();
+
+row.innerHTML=
+`<td><input class="form-control" value="${name}" onchange="saveData()"></td>
+<td><input type="number" class="form-control form-control-sm" value="${start}" onchange="saveData()"></td>
+<td><input type="number" class="form-control form-control-sm" value="${end}" onchange="saveData()"></td>
+<td class="text-center">
+<i class="bi bi-trash text-danger" style="cursor:pointer"
+onclick="this.closest('tr').remove();saveData()"></i>
+</td>`;
+
+}
+
+
+
+function saveData(){
+
+let halls=[];
+let exams=[];
+
+document.querySelectorAll("#hallTable tr").forEach((r,i)=>{
+
+if(i==0)return;
+
+let c=r.querySelectorAll("input");
+
+halls.push({
+name:c[0].value,
+rows:c[1].value
+});
+
+});
+
+
+document.querySelectorAll("#examTable tr").forEach((r,i)=>{
+
+if(i==0)return;
+
+let c=r.querySelectorAll("input");
+
+exams.push({
+name:c[0].value,
+start:c[1].value,
+end:c[2].value
+});
+
+});
+
+
+localStorage.setItem("halls",JSON.stringify(halls));
+localStorage.setItem("exams",JSON.stringify(exams));
+
+}
+
+
+
+function loadData(){
+
+let halls=JSON.parse(localStorage.getItem("halls")||"[]");
+let exams=JSON.parse(localStorage.getItem("exams")||"[]");
+
+halls.forEach(h=>addHall(h.name,h.rows));
+
+exams.forEach(e=>addExam(e.name,e.start,e.end));
+
+}
+
+
+
+function clearData(){
+
+localStorage.clear();
+location.reload();
+
+}
+
+
+function process(){
+
+let halls=[];
+let exams=[];
+
+/* read halls */
+
+document.querySelectorAll("#hallTable tr").forEach((r,i)=>{
+if(i==0)return;
+
+let c=r.querySelectorAll("input");
+
+halls.push({
+name:c[0].value,
+rows:parseInt(c[1].value),
+col1:0,
+col2:0,
+col3:0
+});
+});
+
+/* read exams */
+
+document.querySelectorAll("#examTable tr").forEach((r,i)=>{
+if(i==0)return;
+
+let c=r.querySelectorAll("input");
+
+let start=parseInt(c[1].value);
+let end=parseInt(c[2].value);
+
+exams.push({
+name:c[0].value,
+start:start,
+end:end,
+current:start,
+size:end-start+1,
+alloc:[]
+});
+});
+
+/* sort exams largest first */
+
+exams.sort((a,b)=>b.size-a.size);
+
+/* randomize halls */
+
+halls.sort(()=>Math.random()-0.5);
+
+/* ---------- EXAM 1 ---------- */
+
+let exam1=exams[0];
+let lastCol2Hall=null;
+
+/* fill column 1 */
+
+halls.forEach(h=>{
+
+if(exam1.current>exam1.end) return;
+
+let free=h.rows-h.col1;
+
+if(free<=0) return;
+
+let start=exam1.current;
+let end=Math.min(start+free-1,exam1.end);
+
+let alloc=end-start+1;
+
+exam1.current=end+1;
+h.col1+=alloc;
+
+exam1.alloc.push({hall:h.name,start:start,end:end});
+
+});
+
+/* fill column 2 if needed */
+
+if(exam1.current<=exam1.end){
+
+halls.forEach(h=>{
+
+if(exam1.current>exam1.end) return;
+
+let free=h.rows-h.col2;
+
+if(free<=0) return;
+
+let start=exam1.current;
+let end=Math.min(start+free-1,exam1.end);
+
+let alloc=end-start+1;
+
+exam1.current=end+1;
+h.col2+=alloc;
+
+lastCol2Hall=h;
+
+exam1.alloc.push({hall:h.name,start:start,end:end});
+
+});
+
+}
+
+/* ---------- EXAM 2 ---------- */
+
+if(exams.length>1){
+
+let exam2=exams[1];
+
+/* fill empty column 2 */
+
+halls.forEach(h=>{
+
+if(exam2.current>exam2.end) return;
+
+if(h.col2>0) return;
+
+let free=h.rows-h.col2;
+
+let start=exam2.current;
+let end=Math.min(start+free-1,exam2.end);
+
+let alloc=end-start+1;
+
+exam2.current=end+1;
+h.col2+=alloc;
+
+exam2.alloc.push({hall:h.name,start:start,end:end});
+
+});
+
+/* use remaining space in last col2 hall */
+
+if(exam2.current<=exam2.end && lastCol2Hall){
+
+let free=lastCol2Hall.rows-lastCol2Hall.col2;
+
+if(free>0){
+
+let start=exam2.current;
+let end=Math.min(start+free-1,exam2.end);
+
+let alloc=end-start+1;
+
+exam2.current=end+1;
+lastCol2Hall.col2+=alloc;
+
+exam2.alloc.push({hall:lastCol2Hall.name,start:start,end:end});
+
+}
+
+}
+
+/* fill column 3 */
+
+halls.forEach(h=>{
+
+if(exam2.current>exam2.end) return;
+
+let free=h.rows-h.col3;
+
+if(free<=0) return;
+
+let start=exam2.current;
+let end=Math.min(start+free-1,exam2.end);
+
+let alloc=end-start+1;
+
+exam2.current=end+1;
+h.col3+=alloc;
+
+exam2.alloc.push({hall:h.name,start:start,end:end});
+
+});
+
+}
+/* ---------- EXAM 3 ---------- */
+
+if(exams.length>2){
+
+let exam3=exams[2];
+
+/* random order of halls */
+
+let shuffled=[...halls].sort(()=>Math.random()-0.5);
+
+/* step 1: fill column2 where empty */
+
+shuffled.forEach(h=>{
+
+if(exam3.current>exam3.end) return;
+
+if(h.col2>0) return;
+
+let free=h.rows-h.col2;
+
+if(free<=0) return;
+
+let start=exam3.current;
+let end=Math.min(start+free-1,exam3.end);
+
+let alloc=end-start+1;
+
+exam3.current=end+1;
+h.col2+=alloc;
+
+exam3.alloc.push({
+hall:h.name,
+start:start,
+end:end
+});
+
+});
+
+
+/* step 2: fill remaining seats in partially filled column2 hall */
+
+if(exam3.current<=exam3.end && lastCol2Hall){
+
+let free=lastCol2Hall.rows-lastCol2Hall.col2;
+
+if(free>0){
+
+let start=exam3.current;
+let end=Math.min(start+free-1,exam3.end);
+
+let alloc=end-start+1;
+
+exam3.current=end+1;
+lastCol2Hall.col2+=alloc;
+
+exam3.alloc.push({
+hall:lastCol2Hall.name,
+start:start,
+end:end
+});
+
+}
+
+}
+
+
+/* step 3: fill column3 where exam3 not present */
+
+halls.forEach(h=>{
+
+if(exam3.current>exam3.end) return;
+
+/* skip halls already used for exam3 */
+
+let already=exam3.alloc.some(a=>a.hall==h.name);
+
+if(already) return;
+
+let free=h.rows-h.col3;
+
+if(free<=0) return;
+
+let start=exam3.current;
+let end=Math.min(start+free-1,exam3.end);
+
+let alloc=end-start+1;
+
+exam3.current=end+1;
+h.col3+=alloc;
+
+exam3.alloc.push({
+hall:h.name,
+start:start,
+end:end
+});
+
+});
+
+}
+
+renderResults(exams);
+
+}
+
+
+function renderResults(exams){
+
+let result=document.getElementById("result");
+result.innerHTML="";
+
+let hallTotals={};   // store hall wise totals
+
+
+exams.forEach(exam=>{
+
+if(exam.alloc.length==0) return;
+
+let html=`<div class="card">
+<div class="card-header"><b>${exam.name}</b></div>
+<div class="card-body">
+
+<table class="table table-bordered">
+<tr class="table-light">
+<th>Hall</th>
+<th>Start Roll</th>
+<th>End Roll</th>
+<th>Total Students</th>
+</tr>`;
+
+exam.alloc.forEach(a=>{
+
+let count=a.end-a.start+1;
+
+/* add to hall total */
+
+if(!hallTotals[a.hall]) hallTotals[a.hall]=0;
+hallTotals[a.hall]+=count;
+
+html+=`<tr>
+<td>${a.hall}</td>
+<td>${a.start}</td>
+<td>${a.end}</td>
+<td>${count}</td>
+</tr>`;
+
+});
+
+html+=`</table></div></div>`;
+
+result.innerHTML+=html;
+
+});
+
+
+/* ---------- Hall Wise Summary ---------- */
+
+let summary=`<div class="card mt-3">
+<div class="card-header"><b>Hall-wise Student Count</b></div>
+<div class="card-body">
+
+<table class="table table-bordered">
+<tr class="table-light">
+<th>Hall</th>
+<th>Total Students</th>
+</tr>`;
+
+Object.keys(hallTotals).forEach(h=>{
+
+summary+=`<tr>
+<td>${h}</td>
+<td>${hallTotals[h]}</td>
+</tr>`;
+
+});
+
+summary+=`</table></div></div>`;
+
+result.innerHTML+=summary;
+
+}
+
+window.onload=loadData;
+
+</script>
+
+</body>
+</html>
